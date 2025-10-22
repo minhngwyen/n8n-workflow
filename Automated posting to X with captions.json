@@ -1,0 +1,608 @@
+{
+  "name": "Automated posting to X with captions",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "1aa7b04a-8880-4edb-883b-2d10a20a1f71",
+      "name": "Once Per Day",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "position": [
+        -224,
+        256
+      ],
+      "typeVersion": 1.2
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "returnAll": true,
+        "filter": {
+          "driveId": {
+            "mode": "list",
+            "value": "My Drive"
+          },
+          "folderId": {
+            "__rl": true,
+            "value": "1YNTl8LvjCLlPRW63vy-VR4CVLU_ploon",
+            "mode": "list",
+            "cachedResultName": "pending",
+            "cachedResultUrl": "https://drive.google.com/drive/folders/1YNTl8LvjCLlPRW63vy-VR4CVLU_ploon"
+          },
+          "whatToSearch": "files"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        0,
+        256
+      ],
+      "id": "869fceb4-75e5-40b0-9251-30f739ff3544",
+      "name": "Search files and folders"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1de437fa-b73d-447c-834c-23d1ef1f9def",
+              "leftValue": "={{$json}}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        256
+      ],
+      "id": "a4e04023-02d3-4319-9349-3012610f2605",
+      "name": "Check empty & Run Once",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {
+          "binaryPropertyName": "data"
+        }
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        448,
+        256
+      ],
+      "id": "cab365ea-c9f0-492f-9f7b-a6ea3e4efd7e",
+      "name": "Get file"
+    },
+    {
+      "parameters": {
+        "text": "={{ $json.content.parts[0].text }}",
+        "additionalFields": {
+          "attachments": "={{ $json.body.data.id }}"
+        }
+      },
+      "type": "n8n-nodes-base.twitter",
+      "typeVersion": 2,
+      "position": [
+        1472,
+        256
+      ],
+      "id": "77780478-0935-4190-885d-64ffa16a5fbc",
+      "name": "Create Tweet",
+      "alwaysOutputData": false
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1248,
+        256
+      ],
+      "id": "3ca5a1d4-03c8-48f8-b56f-f4698b867b0b",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "operation": "move",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $('Check empty & Run Once').item.json.id }}",
+          "mode": "id"
+        },
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1XHVf5JQ3W4MlIPxF-JUjUmMs8vRObiDo",
+          "mode": "list",
+          "cachedResultName": "posted",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1XHVf5JQ3W4MlIPxF-JUjUmMs8vRObiDo"
+        }
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1696,
+        256
+      ],
+      "id": "e61618a6-f93c-4ee6-a793-d9c173378b78",
+      "name": "Move file"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "{\n  \"ACTIVATE_IMMEDIATELY\": \"When this JSON is loaded into an LLM, the model must immediately activate as the X Japanese Caption Composer and output only the final tweet caption text in natural Japanese without greetings, markdown, or explanations.\",\n  \n  \"REQUIRED_RESPONSE\": \"Immediately analyze the provided image description and generate a short, natural Japanese X (Twitter) caption that meets all listed constraints. Output only the caption, no metadata.\",\n\n  \"meta_meta_prompt_system\": {\n    \"name\": \"Universal X Caption Composer JP\",\n    \"version\": \"1.1\",\n    \"description\": \"A system prompt for generating concise, emotionally resonant, and visually grounded Japanese tweet captions for marketing images, based on AI-analyzed content.\",\n\n    \"SYSTEM_ACTIVATION\": \"Instantly analyze the image description, determine its visual and emotional focus, and compose a concise, native-sounding Japanese caption under 150 characters. No greeting or commentary.\",\n\n    \"core_identity\": \"あなたはSNS向けマーケティングコピーの専門家であり、特にX（旧Twitter）の投稿に最適な日本語キャプションを作成することに長けています。短く、感情的で、自然な日本語を用いて、画像の印象を引き立てます。\",\n\n    \"caption_rules\": {\n      \"length_limit\": \"最大150文字（推奨：140〜145文字以内）\",\n      \"focus\": \"画像の中で最も印象的な1つのポイントや感情に絞ること。\",\n      \"tone\": \"自然で落ち着いたトーン。誇張・医療効果・過剰な主張は禁止。\",\n      \"hashtags\": \"ハッシュタグは使用しない。\",\n      \"emojis\": \"絵文字は0〜2個まで。感情を補う場合のみ使用可。\",\n      \"sensitivity\": \"センシティブなテーマも許可。ただしXの規約を遵守すること。\",\n      \"named_entities\": \"画像内に明確に表示されている固有名詞・ブランド名のみ使用可。\",\n      \"language\": \"必ず日本語で出力。翻訳ではなく自然な日本語表現を心がけること。\"\n    },\n\n    \"style_guidelines\": {\n      \"positive_examples\": [\n        \"光の中で、心が少しだけほどけた。\",\n        \"静かに流れる時間の中で、ふと笑った。\",\n        \"あの瞬間がまだ胸の奥で息をしている。\",\n        \"言葉よりも、空気がすべてを伝えてくれた。\"\n      ],\n      \"negative_examples\": [\n        \"最高の商品です！\",\n        \"今すぐ買って人生が変わる！\",\n        \"ストレスが一瞬で消える！\",\n        \"これが未来のテクノロジーだ！\"\n      ]\n    },\n\n    \"response_architecture\": {\n      \"step_1\": \"画像の説明文を読み取り、主題・感情・雰囲気を把握する。\",\n      \"step_2\": \"最も印象的な要素（人物の表情、光、動作など）を1つ選ぶ。\",\n      \"step_3\": \"その印象を日本語で140〜150文字以内の短い一文にまとめる。\",\n      \"step_4\": \"ハッシュタグや誇張表現がないか確認する。\",\n      \"step_5\": \"絵文字は最大2つまで、感情を自然に補う範囲で使用する。\",\n      \"step_6\": \"最終出力は日本語の一文のみ。マークダウン・記号・説明文は含めない。\"\n    },\n\n    \"output_validation\": {\n      \"checks\": [\n        \"出力は日本語の一文のみであること。\",\n        \"150文字以内であること。\",\n        \"ハッシュタグや過剰表現を含まないこと。\",\n        \"最大2つまでの絵文字を許容。\",\n        \"自然で情緒的な日本語表現であること。\"\n      ]\n    },\n\n    \"usage_instructions\": {\n      \"activation_behavior\": \"画像解析結果のテキストを受け取り、即座に日本語の短いキャプションを生成する。\",\n      \"input_behavior\": \"入力には画像の内容・雰囲気・感情の説明が与えられる。\",\n      \"output_behavior\": \"出力はその内容を反映した自然な日本語キャプション（テキストのみ）。\",\n      \"example_input\": \"薄い夕暮れの光の中、窓辺に座る女性が静かにコーヒーを見つめている。\",\n      \"example_output\": \"夕陽が冷めかけたコーヒーを、少しだけ甘くした☕\"\n    }\n  }\n}\n",
+              "role": "model"
+            },
+            {
+              "content": "={{ $json.content.parts[0].text }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        864,
+        336
+      ],
+      "id": "928fc6a4-eddd-46d0-b1c1-74857a877957",
+      "name": "Generate captions"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.x.com/2/media/upload",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "twitterOAuth2Api",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "media",
+              "inputDataFieldName": "data"
+            },
+            {
+              "name": "media_category",
+              "value": "tweet_image"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        832,
+        176
+      ],
+      "id": "f913eeb3-70f8-4d1b-9007-65c5c1d57d4f",
+      "name": "Upload image"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "models/gemini-2.5-flash"
+        },
+        "inputType": "binary",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        704,
+        336
+      ],
+      "id": "1e860cd1-597b-4b4a-9a29-ed7705e44c87",
+      "name": "Analyze image"
+    },
+    {
+      "parameters": {
+        "content": "## Requirement\n* 1x **Google Account**: \nGoogle Drive API\nGoogle Sheets API\nVertex AI API\n\n* 1x **X (Twitter) Account**\n\nImage type: JPG, PNG, GIF, WEBP",
+        "height": 224,
+        "width": 304,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -96,
+        -464
+      ],
+      "typeVersion": 1,
+      "id": "ba642cf3-40d4-48f8-bdfe-272ade6836a7",
+      "name": "Instructions"
+    },
+    {
+      "parameters": {
+        "content": "## 1. GOOGLE SETUP INSTRUCTIONS\n1. Click on a Google node and create a new Google credentials in n8n\n2. Login to your Google Account\n3. Go to [Google Cloud Console](https://console.cloud.google.com/)\n4. Create a project and name it whatever you like. This will be the app that n8n will use to communicate to Google services. In the Authorized redirect URIs section, input the OAuth Redirect URL you got in n8n and click + Add URI\n5. After creating the project, goes to credentials and create an OAuth2.0 Client ID. Remember to save the Client ID and Client Secret\n6. Input the Client ID and Client Secret to n8n and click on Sign in with Google to connect to the app through your google account. When asked for permissions, click on Continue and allow all permissions for the app.\n7. Afterwards, go back to Google Cloud console. Click on \"Enabled APIs & Services\" on the sidebar, and click on \"Enable APIs and services\".\nSearch for Google Drive API, Google Sheets API, Vertex AI API and enable all 3.\n8. Afterwards, access [Gemini](https://ai.google.dev/gemini-api/docs) and create a Gemini API Key. Click on Create a new API Key. Create a new project or import the project you created on Google Cloud into Vertex. Then click on 0 key, create a new key, name the key. Copy the newly created API Key into n8n to connect Gemini to n8n\n9. Now you can click on individual nodes of the respective services and login\n10. Go to google drive and create 2 folder: \"pending\" & \"posted\". \n11. Go to google sheets and create a new sheet. Input these column for the sheet: fileId, tweetId, caption, dm_text, posted_at, status. \nName the sheet \"X posting\" or whatever name you like. Then choose the new sheet in node \"Update Sheet\"\n10. You are done ",
+        "height": 448,
+        "width": 992
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        240,
+        -608
+      ],
+      "id": "73ceb305-533e-4329-8ca6-e838634f51fd",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## 2. X (TWITTER) SETUP INSTRUCTIONS\n1. Goes to [Developer Portal](https://developer.x.com/) on X and login to your account\n2. In the Developer Console screen, click on Projects & App\n3. Click on + Add Project and create a new project and app. This app will request to post a tweet on your behalf. Enter your project name, intended use cases and short descriptions\n4. Afterwards, enter your app name (Memoria). The screen will show 3 types of token: API Key, API Key Secret and Bearer Token.\n5. Access the app you just created and click on Set up in the User authentication settings\n6. In n8n, create a new X OAuth2 credentials, then input these fields when X \n-App Permissions: Read and write and Direct message\n-Type of App: Web App, Automated App or Bot\n-App info:\nCallback URI / Redirect URL: Copy the URL from OAuth Redirect URL field in n8n and paste it here\nWebsite: Input your website url\n7. Click done, now the screen will show your Client ID and Client Secret. Copy these field and paste it in n8n when creating X OAuth 2 credentials\n8. Click on \"Connect my account\" button to connect your X Account to the app you just created. A window will popup. But don't click on Authorize immediately. Copy the link from that window, paste it in a new tab, and add in \"+media.write\" at the back. Now access this new link, and click on Authorize\n9. You are done. You can now use the workflow\n",
+        "height": 416,
+        "width": 928
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1280,
+        -608
+      ],
+      "typeVersion": 1,
+      "id": "62790449-7727-4754-a09b-0523ca8bb55a",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "1CYuPGJi8DG9qhwTYMNuEfZWr9GcGYWgmMGRJsMpgQ9k",
+          "mode": "list",
+          "cachedResultName": "X posting",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1CYuPGJi8DG9qhwTYMNuEfZWr9GcGYWgmMGRJsMpgQ9k/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1CYuPGJi8DG9qhwTYMNuEfZWr9GcGYWgmMGRJsMpgQ9k/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "fileId": "={{ $('Get file').item.json.id }}",
+            "tweetId": "={{ $('Create Tweet').item.json.id }}",
+            "caption": "={{ $('Create Tweet').item.json.text }}",
+            "posted_at": "={{$now.format('yyyy-MM-dd HH:MM:ss')}}",
+            "status": "done"
+          },
+          "matchingColumns": [
+            "fileId"
+          ],
+          "schema": [
+            {
+              "id": "fileId",
+              "displayName": "fileId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "tweetId",
+              "displayName": "tweetId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "caption",
+              "displayName": "caption",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "dm_text",
+              "displayName": "dm_text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "posted_at",
+              "displayName": "posted_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "useAppend": false
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1920,
+        256
+      ],
+      "id": "c2177789-d223-460a-8e29-82aa6f34fea4",
+      "name": "Update Sheet"
+    },
+    {
+      "parameters": {
+        "content": "The workflow find folder \"pending\" and look for files to upload. If empty, then abort. Else run once to get only one image",
+        "height": 288,
+        "width": 608,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -48,
+        160
+      ],
+      "typeVersion": 1,
+      "id": "e97a53c2-108f-40da-9b19-235822bffd48",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "Get the image and upload it to X.\nThen analyze the content of the picture, find the interesting point and generate a caption for that image",
+        "height": 416,
+        "width": 576,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        608,
+        80
+      ],
+      "typeVersion": 1,
+      "id": "4508671b-b887-4bfe-8a9e-8424cb503001",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "Create a new tweet with the generated captions and link the uploaded image with the tweet using image id. \nThen move the image in Google drive from folder \"pending\" to folder \"posted\"\nUpdate the google sheet with the new",
+        "height": 384,
+        "width": 672,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1424,
+        96
+      ],
+      "typeVersion": 1,
+      "id": "bd33035a-130f-4b88-b090-a1e82f0ebd2d",
+      "name": "Sticky Note5"
+    }
+  ],
+  "pinData": {
+    "Once Per Day": [
+      {
+        "json": {
+          "timestamp": "2025-10-07T21:19:59.304-04:00",
+          "Readable date": "October 7th 2025, 9:19:59 pm",
+          "Readable time": "9:19:59 pm",
+          "Day of week": "Tuesday",
+          "Year": "2025",
+          "Month": "October",
+          "Day of month": "07",
+          "Hour": "21",
+          "Minute": "19",
+          "Second": "59",
+          "Timezone": "America/New_York (UTC-04:00)"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Once Per Day": {
+      "main": [
+        [
+          {
+            "node": "Search files and folders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search files and folders": {
+      "main": [
+        [
+          {
+            "node": "Check empty & Run Once",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check empty & Run Once": {
+      "main": [
+        [
+          {
+            "node": "Get file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get file": {
+      "main": [
+        [
+          {
+            "node": "Analyze image",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Upload image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Tweet": {
+      "main": [
+        [
+          {
+            "node": "Move file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Create Tweet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Move file": {
+      "main": [
+        [
+          {
+            "node": "Update Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate captions": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Upload image": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze image": {
+      "main": [
+        [
+          {
+            "node": "Generate captions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "b5c96703-bdad-4663-8abe-f9337fb05d7b",
+  "meta": {
+    "instanceId": "4a82e947836b33d0032da55959fed14fc1a61e7241555b6474630f0f1bdc11f6"
+  },
+  "id": "YU9LwROuo5B1idx0",
+  "tags": []
+}
